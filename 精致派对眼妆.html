@@ -788,7 +788,7 @@
                                 <ellipse id="rightBlush" cx="320" cy="220" rx="35" ry="25" fill="rgba(255, 107, 157, 0)" stroke="none"/>
                             </g>
 
-                            <g id="shimmerLayer" opacity="0">
+                            <g id="staticShimmerLayer" opacity="0">
                                 <circle cx="100" cy="130" r="2" fill="#ffd700" opacity="0.8">
                                     <animate attributeName="opacity" values="0.8;1;0.8" dur="1s" repeatCount="indefinite"/>
                                 </circle>
@@ -808,6 +808,7 @@
                                     <animate attributeName="opacity" values="0.8;1;0.8" dur="1.2s" repeatCount="indefinite"/>
                                 </circle>
                             </g>
+                            <g id="dynamicGlitterLayer"></g>
                         </svg>
                     </div>
                 </div>
@@ -963,6 +964,8 @@
             selectedPart: null,
             selectedColor: '#8d6e63',
             hasGlitter: false,
+            glitterLevel: 0,
+            glitterPoints: [],
             appliedColors: {},
             originalColors: {
                 leftUpperEyelid: 'url(#skinGradient)',
@@ -1097,7 +1100,8 @@
             sharePhoto: document.getElementById('sharePhoto'),
             addGlitter: document.getElementById('addGlitter'),
             removeGlitter: document.getElementById('removeGlitter'),
-            shimmerLayer: document.getElementById('shimmerLayer'),
+            staticShimmerLayer: document.getElementById('staticShimmerLayer'),
+            dynamicGlitterLayer: document.getElementById('dynamicGlitterLayer'),
             faceArea: document.getElementById('faceArea'),
             celebrationStars: document.getElementById('celebrationStars')
         };
@@ -1277,24 +1281,165 @@
 
         function setupGlitterButtons() {
             elements.addGlitter.addEventListener('click', () => {
-                showGlitter();
-                createSparkles();
+                addGlitterLayer();
+                createSparklesOnEyelid();
             });
             
             elements.removeGlitter.addEventListener('click', () => {
-                hideGlitter();
+                removeAllGlitter();
             });
+        }
+
+        function getRandomEyelidPosition() {
+            const eyeAreas = [
+                { leftEye: { xMin: 90, xMax: 170, yMin: 115, yMax: 145 } },
+                { rightEye: { xMin: 230, xMax: 310, yMin: 115, yMax: 145 } }
+            ];
+            
+            const selectedArea = Math.random() > 0.5 ? eyeAreas[0].leftEye : eyeAreas[1].rightEye;
+            
+            const x = selectedArea.xMin + Math.random() * (selectedArea.xMax - selectedArea.xMin);
+            const y = selectedArea.yMin + Math.random() * (selectedArea.yMax - selectedArea.yMin);
+            
+            return { x, y };
+        }
+
+        function addGlitterLayer() {
+            gameState.hasGlitter = true;
+            gameState.glitterLevel = Math.min(gameState.glitterLevel + 1, 5);
+            
+            elements.staticShimmerLayer.setAttribute('opacity', '1');
+            elements.staticShimmerLayer.style.transition = 'opacity 0.5s ease';
+            
+            const numNewPoints = 8;
+            
+            for (let i = 0; i < numNewPoints; i++) {
+                setTimeout(() => {
+                    const pos = getRandomEyelidPosition();
+                    const glitterId = 'glitter_' + Date.now() + '_' + i;
+                    
+                    const colors = ['#ffd700', '#fff', '#ff69b4', '#87ceeb', '#ff6347'];
+                    const color = colors[Math.floor(Math.random() * colors.length)];
+                    
+                    const sizes = [1.5, 2, 2.5, 3];
+                    const size = sizes[Math.floor(Math.random() * sizes.length)];
+                    
+                    const durations = [0.8, 1, 1.2, 1.5];
+                    const duration = durations[Math.floor(Math.random() * durations.length)];
+                    
+                    const svgNS = "http://www.w3.org/2000/svg";
+                    const glitterGroup = document.createElementNS(svgNS, "g");
+                    glitterGroup.setAttribute("id", glitterId);
+                    
+                    const glitterCircle = document.createElementNS(svgNS, "circle");
+                    glitterCircle.setAttribute("cx", pos.x);
+                    glitterCircle.setAttribute("cy", pos.y);
+                    glitterCircle.setAttribute("r", size);
+                    glitterCircle.setAttribute("fill", color);
+                    glitterCircle.setAttribute("opacity", "0");
+                    
+                    const animateOpacity = document.createElementNS(svgNS, "animate");
+                    animateOpacity.setAttribute("attributeName", "opacity");
+                    animateOpacity.setAttribute("values", "0;1;0.8;1;0");
+                    animateOpacity.setAttribute("dur", duration + "s");
+                    animateOpacity.setAttribute("repeatCount", "indefinite");
+                    animateOpacity.setAttribute("begin", Math.random() * 2 + "s");
+                    
+                    const animateRadius = document.createElementNS(svgNS, "animate");
+                    animateRadius.setAttribute("attributeName", "r");
+                    animateRadius.setAttribute("values", size + ";" + (size * 1.5) + ";" + size);
+                    animateRadius.setAttribute("dur", (duration * 0.7) + "s");
+                    animateRadius.setAttribute("repeatCount", "indefinite");
+                    animateRadius.setAttribute("begin", Math.random() * 1.5 + "s");
+                    
+                    glitterCircle.appendChild(animateOpacity);
+                    glitterCircle.appendChild(animateRadius);
+                    glitterGroup.appendChild(glitterCircle);
+                    
+                    elements.dynamicGlitterLayer.appendChild(glitterGroup);
+                    
+                    gameState.glitterPoints.push({
+                        id: glitterId,
+                        x: pos.x,
+                        y: pos.y,
+                        color: color,
+                        size: size
+                    });
+                    
+                    const tempSparkle = document.createElement('div');
+                    tempSparkle.className = 'sparkle';
+                    tempSparkle.style.position = 'absolute';
+                    tempSparkle.style.left = (pos.x + 50) + 'px';
+                    tempSparkle.style.top = (pos.y + 30) + 'px';
+                    tempSparkle.style.width = (size * 4) + 'px';
+                    tempSparkle.style.height = (size * 4) + 'px';
+                    tempSparkle.style.background = `radial-gradient(circle, ${color} 0%, transparent 70%)`;
+                    tempSparkle.style.zIndex = '100';
+                    
+                    elements.faceArea.appendChild(tempSparkle);
+                    
+                    setTimeout(() => {
+                        tempSparkle.remove();
+                    }, 1200);
+                    
+                }, i * 80);
+            }
+            
+            updateGlitterStatus();
+        }
+
+        function updateGlitterStatus() {
+            if (gameState.glitterLevel > 0) {
+                elements.currentPart.textContent = `亮片层数: ${gameState.glitterLevel}/5 (${gameState.glitterPoints.length}个)`;
+            }
+        }
+
+        function removeAllGlitter() {
+            gameState.hasGlitter = false;
+            gameState.glitterLevel = 0;
+            gameState.glitterPoints = [];
+            
+            elements.staticShimmerLayer.setAttribute('opacity', '0');
+            
+            while (elements.dynamicGlitterLayer.firstChild) {
+                elements.dynamicGlitterLayer.removeChild(elements.dynamicGlitterLayer.firstChild);
+            }
+            
+            elements.currentPart.textContent = gameState.mode === 'easy' ? '简单模式' : '点击选择部位';
         }
 
         function showGlitter() {
             gameState.hasGlitter = true;
-            elements.shimmerLayer.setAttribute('opacity', '1');
-            elements.shimmerLayer.style.transition = 'opacity 0.5s ease';
+            elements.staticShimmerLayer.setAttribute('opacity', '1');
+            elements.staticShimmerLayer.style.transition = 'opacity 0.5s ease';
         }
 
         function hideGlitter() {
             gameState.hasGlitter = false;
-            elements.shimmerLayer.setAttribute('opacity', '0');
+            elements.staticShimmerLayer.setAttribute('opacity', '0');
+        }
+
+        function createSparklesOnEyelid() {
+            const numSparkles = 20;
+            
+            for (let i = 0; i < numSparkles; i++) {
+                setTimeout(() => {
+                    const pos = getRandomEyelidPosition();
+                    const sparkle = document.createElement('div');
+                    sparkle.className = 'sparkle';
+                    sparkle.style.position = 'absolute';
+                    sparkle.style.left = (pos.x + 50 + Math.random() * 20 - 10) + 'px';
+                    sparkle.style.top = (pos.y + 30 + Math.random() * 20 - 10) + 'px';
+                    sparkle.style.zIndex = '100';
+                    sparkle.style.transform = `scale(${0.8 + Math.random() * 0.8})`;
+                    
+                    elements.faceArea.appendChild(sparkle);
+                    
+                    setTimeout(() => {
+                        sparkle.remove();
+                    }, 1100);
+                }, i * 40);
+            }
         }
 
         function createSparkles() {
@@ -1486,8 +1631,15 @@
             gameState.appliedColors = {};
             gameState.selectedPart = null;
             gameState.hasGlitter = false;
+            gameState.glitterLevel = 0;
+            gameState.glitterPoints = [];
             
             hideGlitter();
+            
+            while (elements.dynamicGlitterLayer.firstChild) {
+                elements.dynamicGlitterLayer.removeChild(elements.dynamicGlitterLayer.firstChild);
+            }
+            
             clearPartSelection();
             
             document.querySelectorAll('.part-btn').forEach(btn => {
